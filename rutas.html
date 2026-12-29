@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><title>Kamaga Bike · Your routes</title>
+<link rel="icon" type="image/png" href="favicon-kamaga.png">
+<!-- Las rutas que lleva el Garmin del cliente (28-dic). Enlace del correo: rutas.html?k=<llave>&r=<ruta>&l=<idioma>. No carga la app ni pide clave: llama a la función «cliente». -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+:root{--n:#C74B00;--t:#111827;--g:#4B5563;--b:#E5E7EB;--f:#F6F3EF}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--f);color:var(--t);font:16px/1.45 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+header{background:#111827;color:#fff;padding:14px 16px calc(14px);display:flex;align-items:center;gap:12px}
+header img{width:36px;height:36px;border-radius:9px}header b{font-size:17px}
+main{max-width:760px;margin:0 auto;padding:16px 16px 40px;display:grid;gap:14px}
+.c{background:#fff;border:1px solid var(--b);border-radius:18px;overflow:hidden}
+.t{padding:16px 16px 14px}h1{font-size:23px;line-height:1.2;margin:0 0 10px;overflow-wrap:anywhere}
+.d{display:flex;gap:22px;flex-wrap:wrap}.d div{display:flex;align-items:center;gap:8px;font-weight:700;font-size:18px}
+svg.i{width:20px;height:20px;fill:none;stroke:var(--n);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#mapa{height:min(56vh,430px);background:#E8EDF1;z-index:0}
+.pf{padding:12px 16px 14px;border-top:1px solid var(--b)}.pf svg{display:block;width:100%;height:110px;touch-action:pan-y}
+.pf p{margin:6px 0 0;color:var(--g);font-size:14px;display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+.nav{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bt{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border-radius:14px;border:1px solid #D1D5DB;background:#fff;font:inherit;font-weight:700;color:var(--t);cursor:pointer}
+.bt svg{stroke:currentColor}
+.av{background:#FFF1E7;border:1px solid #F6C9A8;border-radius:16px;padding:13px 16px;margin:0}
+h2{font-size:17px;margin:0;padding:15px 16px 10px}
+ul{list-style:none;margin:0;padding:0}
+li button{display:flex;width:100%;gap:12px;align-items:center;text-align:left;background:none;border:0;border-top:1px solid var(--b);padding:13px 16px;font:inherit;color:inherit;cursor:pointer;min-height:56px}
+li button[aria-current=true]{background:#FFF1E7}li b{flex:1;font-weight:600;overflow-wrap:anywhere}li span{color:var(--g);font-size:14px;white-space:nowrap}
+:focus-visible{outline:3px solid #F5B58A;outline-offset:-3px}
+footer{text-align:center;color:var(--g);font-size:14px;padding:0 16px 30px}footer a{color:inherit}
+[hidden]{display:none!important}
+</style></head><body>
+<header><img src="icon-192.png" alt=""><b>Kamaga Bike</b></header>
+<main>
+  <p class="av" id="av" role="status">…</p>
+  <section class="c" id="ruta" hidden>
+    <div class="t"><h1 id="nom"></h1><div class="d">
+      <div><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg><span id="km"></span></div>
+      <div><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg><span id="sub"></span></div></div></div>
+    <div id="mapa"></div>
+    <div class="pf"><svg id="pf" viewBox="0 0 600 110" preserveAspectRatio="none" role="img"></svg><p><span id="p1"></span><span id="p2"></span></p></div>
+  </section>
+  <div class="nav" id="nav" hidden>
+    <button class="bt" id="ant"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span></span></button>
+    <button class="bt" id="sig"><span></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+  </div>
+  <p class="av" id="como" hidden></p>
+  <section class="c" id="todas" hidden><h2 id="tt"></h2><ul id="l"></ul></section>
+</main>
+<footer>Kamaga Bike · Marbella · <a href="https://rentaroadbikemarbella.com">rentaroadbikemarbella.com</a></footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+(function(){
+var API="https://ostmpamfdnvxbbapzwjv.supabase.co/functions/v1/cliente";
+var T={
+ en:{titulo:"Your routes",carga:"Loading your routes…",mal:"This link is not available any more. Write to us and we will send you a new one.",red:"We could not load the routes. Check your connection and reload the page.",noesta:"That route is no longer on your Garmin. These are the ones you have now:",subida:"climbing",ant:"Previous",sig:"Next",todas:"All your routes",como:"On the Garmin it has this same name: Navigation > Courses, select it and press Ride.",salida:"Start and finish",perfil:"Elevation profile",loc:"en-GB"},
+ es:{titulo:"Tus rutas",carga:"Cargando tus rutas…",mal:"Este enlace ya no está disponible. Escríbenos y te mandamos otro.",red:"No se han podido cargar las rutas. Comprueba la conexión y vuelve a cargar la página.",noesta:"Esa ruta ya no está en tu Garmin. Estas son las que llevas ahora:",subida:"de subida",ant:"Anterior",sig:"Siguiente",todas:"Todas tus rutas",como:"En el Garmin tiene este mismo nombre: Navegación > Trayectos, elígela y pulsa Iniciar recorrido.",salida:"Salida y llegada",perfil:"Perfil de la ruta",loc:"es-ES"},
+ fr:{titulo:"Vos parcours",carga:"Chargement de vos parcours…",mal:"Ce lien n'est plus disponible. Écrivez-nous et nous vous en enverrons un autre.",red:"Impossible de charger les parcours. Vérifiez votre connexion et rechargez la page.",noesta:"Ce parcours n'est plus sur votre Garmin. Voici ceux que vous avez :",subida:"de dénivelé",ant:"Précédent",sig:"Suivant",todas:"Tous vos parcours",como:"Sur le Garmin, il porte ce même nom : Navigation > Parcours, sélectionnez-le et lancez-le.",salida:"Départ et arrivée",perfil:"Profil du parcours",loc:"fr-FR"},
+ de:{titulo:"Ihre Strecken",carga:"Ihre Strecken werden geladen…",mal:"Dieser Link ist nicht mehr verfügbar. Schreiben Sie uns, wir senden Ihnen einen neuen.",red:"Die Strecken konnten nicht geladen werden. Prüfen Sie die Verbindung und laden Sie die Seite neu.",noesta:"Diese Strecke ist nicht mehr auf Ihrem Garmin. Das sind Ihre aktuellen Strecken:",subida:"Höhenmeter",ant:"Zurück",sig:"Weiter",todas:"Alle Ihre Strecken",como:"Auf dem Garmin hat sie denselben Namen: Navigation > Strecken, auswählen und starten.",salida:"Start und Ziel",perfil:"Höhenprofil",loc:"de-DE"}};
+var q=new URLSearchParams(location.search),idi=(q.get("l")||navigator.language||"en").slice(0,2).toLowerCase(),t=T[idi]||T.en,k=q.get("k")||"";
+var $=function(i){return document.getElementById(i)},n=function(x,d){return x.toLocaleString(t.loc,{maximumFractionDigits:d||0})};
+document.documentElement.lang=T[idi]?idi:"en";document.title="Kamaga Bike · "+t.titulo;
+$("av").textContent=t.carga;$("tt").textContent=t.todas;$("como").textContent=t.como;$("ant").querySelector("span").textContent=t.ant;$("sig").querySelector("span").textContent=t.sig;
+var R=[],cual=0,mapa=null,capa=null,punto=null,dist=[];
+function corto(id){return id.replace(/[^A-Za-z0-9]/g,"").slice(0,8)}
+function avisa(x){$("av").hidden=!x;$("av").textContent=x||""}
+function metros(a,b){var r=Math.PI/180,x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])/2*r),y=(b[0]-a[0])*r;return Math.sqrt(x*x+y*y)*6371000}
+function perfil(P){
+ var W=600,H=110,min=Infinity,max=-Infinity,i;dist=[0];
+ for(i=1;i<P.length;i++)dist.push(dist[i-1]+metros(P[i-1],P[i]));
+ P.forEach(function(p){min=Math.min(min,p[2]);max=Math.max(max,p[2])});
+ var alto=Math.max(60,max-min),tot=dist[dist.length-1]||1,l=P.map(function(p,i){return (dist[i]/tot*W).toFixed(1)+","+(H-6-(p[2]-min)/alto*(H-14)).toFixed(1)}).join(" L");
+ $("pf").innerHTML='<title>'+t.perfil+'</title><path d="M0,'+H+' L'+l+' L'+W+','+H+' Z" fill="#FBD9BF"/><path d="M'+l+'" fill="none" stroke="#C74B00" stroke-width="2" vector-effect="non-scaling-stroke"/><line id="ray" y1="0" y2="'+H+'" stroke="#111827" stroke-width="1.5" vector-effect="non-scaling-stroke" visibility="hidden"/>';
+ return {min:min,max:max};
+}
+var lim={min:0,max:0};
+function reposo(){$("p1").textContent="0 km";$("p2").textContent=n(R[cual].km,1)+" km · "+n(lim.min)+"–"+n(lim.max)+" m";var r=$("ray");if(r)r.setAttribute("visibility","hidden");if(punto){punto.remove();punto=null}}
+function sigue(e){ // al pasar el dedo por el perfil se ve el sitio en el mapa
+ var c=$("pf").getBoundingClientRect(),f=Math.min(1,Math.max(0,(e.clientX-c.left)/c.width)),d=f*dist[dist.length-1],i=0,P=R[cual].puntos;
+ while(i<dist.length-1&&dist[i]<d)i++;
+ $("ray").setAttribute("x1",f*600);$("ray").setAttribute("x2",f*600);$("ray").setAttribute("visibility","visible");
+ $("p1").textContent="km "+n(dist[i]/1000,1);$("p2").textContent=n(P[i][2])+" m";
+ if(!mapa)return;if(!punto)punto=L.circleMarker([P[i][0],P[i][1]],{radius:8,color:"#fff",weight:3,fillColor:"#111827",fillOpacity:1}).addTo(mapa);else punto.setLatLng([P[i][0],P[i][1]]);
+}
+$("pf").addEventListener("pointermove",sigue);$("pf").addEventListener("pointerdown",sigue);$("pf").addEventListener("pointerleave",function(){if(R.length)reposo()});
+function pinta(i,sube){
+ cual=i;var r=R[i],P=r.puntos.map(function(p){return [p[0],p[1]]});
+ $("nom").textContent=r.titulo;$("km").textContent=n(r.km,1)+" km";$("sub").textContent=n(r.subida)+" m "+t.subida;
+ lim=perfil(r.puntos);reposo();
+ [].forEach.call($("l").children,function(li,j){li.firstChild.setAttribute("aria-current",j===i?"true":"false")});
+ $("ruta").hidden=$("nav").hidden=$("como").hidden=$("todas").hidden=false;$("nav").hidden=R.length<2;$("todas").hidden=R.length<2;
+ if(window.L){
+  if(!mapa){mapa=L.map("mapa",{scrollWheelZoom:false});L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(mapa)}
+  if(capa)capa.remove();
+  capa=L.layerGroup([L.polyline(P,{color:"#fff",weight:8,opacity:.9}),L.polyline(P,{color:"#C74B00",weight:4.5}),L.circleMarker(P[0],{radius:9,color:"#fff",weight:3,fillColor:"#15803D",fillOpacity:1}).bindTooltip(t.salida)]).addTo(mapa);
+  mapa.invalidateSize();mapa.fitBounds(L.latLngBounds(P),{padding:[22,22]});
+ }else $("mapa").hidden=true;
+ q.set("r",corto(r.id));history.replaceState(null,"","?"+q.toString());
+ if(sube)window.scrollTo({top:0,behavior:"smooth"});
+}
+$("ant").onclick=function(){avisa();pinta((cual-1+R.length)%R.length,true)};$("sig").onclick=function(){avisa();pinta((cual+1)%R.length,true)};
+if(!/^[a-f0-9]{32}$/.test(k))return avisa(t.mal);
+fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accion:"rutas-garmin",k:k})}).then(function(r){return r.status===404||r.status===400?null:r.json()}).then(function(d){
+ if(!d)return avisa(t.mal);
+ if(!d.rutas||!d.rutas.length)throw 0;
+ R=d.rutas;
+ R.forEach(function(r,i){var li=document.createElement("li"),b=document.createElement("button"),x=document.createElement("b"),s=document.createElement("span");x.textContent=r.titulo;s.textContent=n(r.subida)+" m";b.append(x,s);b.onclick=function(){avisa();pinta(i,true)};li.append(b);$("l").append(li)});
+ var pedida=q.get("r"),i=R.findIndex(function(r){return corto(r.id)===pedida});
+ avisa(pedida&&i<0?t.noesta:"");pinta(Math.max(0,i));
+}).catch(function(){avisa(t.red)});
+})();
+</script></body></html>
