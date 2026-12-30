@@ -11,7 +11,7 @@
   body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:var(--bg); color:var(--fg); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
   main { background:var(--card); border-radius:18px; padding:28px 24px; margin:16px; max-width:420px; text-align:center; box-shadow:0 4px 18px rgba(0,0,0,.08); }
   h1 { font-size:22px; margin:8px 0; } p { color:var(--mut); line-height:1.5; margin:8px 0; }
-  .ic { font-size:44px; }
+  .ic svg { width:56px; height:56px; stroke:var(--ok); } .ic.ko svg { stroke:var(--ko); } p:empty { display:none; }
 </style>
 </head>
 <body>
@@ -22,16 +22,20 @@
   <p id="d2"></p>
 </main>
 <script>
-  var ok = new URLSearchParams(location.search).get("r") !== "ko";
+  var q = new URLSearchParams(location.search), ok = q.get("r") !== "ko";
+  // «Te confirmaremos la reserva» solo en el pago que la confirma (de=reserva). Quien paga lo que quedaba, o ya tiene las bicis, solo lee las gracias.
+  var reserva = q.get("de") === "reserva";
   var es = (navigator.language || "en").toLowerCase().indexOf("es") === 0;
   var T = {
-    ok: { en: ["Payment received", "Thank you! Your payment has been completed.", "We will confirm your booking by email."],
-          es: ["Pago recibido", "¡Gracias! Tu pago se ha completado.", "Te confirmaremos la reserva por correo."] },
+    ok: { en: ["Payment received", "Thank you! We have received your payment.", reserva ? "We will confirm your booking by email." : ""],
+          es: ["Pago recibido", "¡Gracias! Hemos recibido tu pago.", reserva ? "Te confirmaremos la reserva por correo." : ""] },
     ko: { en: ["Payment not completed", "The payment could not be completed. You have not been charged.", "Please try again with the same link or reply to our email."],
           es: ["Pago no completado", "No se ha podido completar el pago. No se ha hecho ningún cargo.", "Inténtalo de nuevo con el mismo enlace o responde a nuestro correo."] }
   };
   var x = T[ok ? "ok" : "ko"][es ? "es" : "en"];
-  document.getElementById("ic").textContent = ok ? "✅" : "⚠️";
+  var ic = document.getElementById("ic");
+  if (!ok) ic.className = "ic ko";
+  ic.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/>' + (ok ? '<path d="m8 12.5 2.8 2.8L16.2 9.5"/>' : '<path d="M12 7.5v5"/><path d="M12 16.2h.01"/>') + '</svg>';
   document.getElementById("t").textContent = x[0];
   document.getElementById("d").textContent = x[1];
   document.getElementById("d2").textContent = x[2];
